@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pink Boutique Inventory</title>
+    <style>
+        :root { --pink-bg: #fff0f6; --pink-main: #ff85c0; --pink-dark: #eb2f96; --text: #444; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--pink-bg); color: var(--text); padding: 15px; margin: 0; }
+        .container { max-width: 600px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 20px; margin-bottom: 20px; box-shadow: 0 8px 16px rgba(235, 47, 150, 0.1); border: 1px solid #ffadd2; }
+        h2 { color: var(--pink-dark); text-align: center; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        input { width: 92%; padding: 12px; margin: 8px 0; border-radius: 12px; border: 1px solid #ffadd2; outline: none; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.3s; }
+        .btn-add { background: var(--pink-main); color: white; }
+        .btn-add:hover { background: var(--pink-dark); }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; font-size: 0.85rem; }
+        th, td { padding: 10px; border-bottom: 1px solid #fff0f6; text-align: left; }
+        th { background: #fff0f6; color: var(--pink-dark); }
+        .item-img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #eee; }
+        .btn-sell { background: #3498db; color: white; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+        .btn-del { background: #ff4d4f; color: white; border: none; padding: 5px; border-radius: 5px; cursor: pointer; font-size: 0.7rem; }
+        .time-label { font-size: 0.75rem; color: #999; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>🌸 အထည်စာရင်းအသစ်သွင်းရန်</h2>
+        <input type="text" id="itemName" placeholder="အကျီအမည်">
+        <input type="text" id="itemImg" placeholder="ပုံ Link (ဥပမာ- https://...)">
+        <div style="display: flex; gap: 5px;">
+            <input type="number" id="buyP" placeholder="ဝယ်ဈေး">
+            <input type="number" id="sellP" placeholder="ရောင်းဈေး">
+        </div>
+        <input type="number" id="qty" placeholder="အရေအတွက်">
+        <button class="btn btn-add" onclick="updateInventory()">ပစ္စည်းထည့်မည် ✨</button>
+    </div>
+
+    <div class="card">
+        <h2>📦 လက်ကျန်စာရင်း</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ပုံ/အမည်</th>
+                        <th>လက်ကျန်</th>
+                        <th>ရောင်းမည်</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 style="color:#3498db">🕒 အရောင်းမှတ်တမ်း (Sales Log)</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>အချိန်</th>
+                        <th>အမည်</th>
+                        <th>ခုရေ</th>
+                        <th>အမြတ်</th>
+                    </tr>
+                </thead>
+                <tbody id="salesHistory"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Cloud Sync အတွက် LocalStorage သုံးထားပြီး ဘယ်ဖုန်းကမဆို Link နဲ့ဝင်ရင် ဒေတာတူဖို့ဆိုရင် 
+    // GitHub Pages ကိုပဲ သုံးရပါမယ်။ Browser Cache မဖျက်သရွေ့ ဒေတာရှိနေပါမယ်။
+
+    function updateInventory() {
+        const name = document.getElementById('itemName').value;
+        const img = document.getElementById('itemImg').value || 'https://via.placeholder.com/50';
+        const buy = parseFloat(document.getElementById('buyP').value);
+        const sell = parseFloat(document.getElementById('sellP').value);
+        const qty = parseInt(document.getElementById('qty').value);
+
+        if (!name || !buy || !sell || !qty) return alert("အချက်အလက်ပြည့်စုံစွာ ဖြည့်ပါ");
+
+        let items = JSON.parse(localStorage.getItem('cloudStore')) || [];
+        const idx = items.findIndex(i => i.name.toLowerCase() === name.toLowerCase());
+
+        if (idx > -1) {
+            items[idx].qty += qty;
+        } else {
+            items.push({ id: Date.now(), name, img, buy, sell, qty });
+        }
+
+        localStorage.setItem('cloudStore', JSON.stringify(items));
+        clearInputs();
+        showData();
+    }
+
+    function sellItem(id) {
+        const qtyIn = document.getElementById(`sq-${id}`);
+        const sq = parseInt(qtyIn.value);
+        if (!sq || sq <= 0) return alert("အရေအတွက်ထည့်ပါ");
+
+        let items = JSON.parse(localStorage.getItem('cloudStore')) || [];
+        let sales = JSON.parse(localStorage.getItem('cloudSales')) || [];
+        const idx = items.findIndex(i => i.id === id);
+
+        if (items[idx].qty >= sq) {
+            const profit = (items[idx].sell - items[idx].buy) * sq;
+            const now = new Date();
+            const timeStr = now.toLocaleDateString('en-GB') + " " + now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+            items[idx].qty -= sq;
+            sales.unshift({ time: timeStr, name: items[idx].name, qty: sq, profit });
+
+            localStorage.setItem('cloudStore', JSON.stringify(items));
+            localStorage.setItem('cloudSales', JSON.stringify(sales));
+            showData();
+        } else { alert("လက်ကျန်မလောက်ပါ"); }
+    }
+
+    function deleteItem(id) {
+        if(confirm("ဤစာရင်းကို ဖျက်မှာ သေချာပါသလား?")) {
+            let items = JSON.parse(localStorage.getItem('cloudStore')) || [];
+            items = items.filter(i => i.id !== id);
+            localStorage.setItem('cloudStore', JSON.stringify(items));
+            showData();
+        }
+    }
+
+    function showData() {
+        const items = JSON.parse(localStorage.getItem('cloudStore')) || [];
+        const sales = JSON.parse(localStorage.getItem('cloudSales')) || [];
+
+        document.getElementById('inventoryBody').innerHTML = items.map(i => `
+            <tr>
+                <td>< img src="${i.img}" class="item-img"><br><b>${i.name}</b></td>
+                <td><b style="color:var(--pink-dark)">${i.qty}</b></td>
+                <td>
+                    <input type="number" id="sq-${i.id}" style="width:40px; padding:5px;" value="1">
+                    <button class="btn-sell" onclick="sellItem(${i.id})">ရောင်း</button>
+                </td>
+                <td><button class="btn-del" onclick="deleteItem(${i.id})">🗑️</button></td>
+            </tr>
+        `).join('');
+
+        document.getElementById('salesHistory').innerHTML = sales.map(s => `
+            <tr>
+                <td><span class="time-label">${s.time}</span></td>
+                <td>${s.name}</td>
+                <td>${s.qty}</td>
+                <td style="color:#2ecc71">+${s.profit}</td>
+            </tr>
+        `).join('');
+    }
+
+    function clearInputs() {
+        document.getElementById('itemName').value = '';
+        document.getElementById('itemImg').value = '';
+        document.getElementById('buyP').value = '';
+        document.getElementById('sellP').value = '';
+        document.getElementById('qty').value = '';
+    }
+    showData();
+</script>
+
+</body>
+</html>
